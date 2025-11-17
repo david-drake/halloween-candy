@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Halloween Candy Tracker</title>
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/recharts/2.10.3/Recharts.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        const { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } = Recharts;
+
+        const COLORS = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A', '#98D8C8', '#F7DC6F', '#BB8FCE', '#85C1E2'];
+        const CHILD_COLORS = {
+            'Corban': '#3B82F6',
+            'Cami': '#EC4899', 
+            'Emmy': '#8B5CF6',
+            'Ezra': '#10B981'
+        };
+        const CHILDREN = ['Corban', 'Cami', 'Emmy', 'Ezra'];
+
+        // Icon Components (simple SVG versions)
+        const Candy = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m9.5 7.5-2 2a4.95 4.95 0 1 0 7 7l2-2a4.95 4.95 0 1 0-7-7Z"/>
+                <path d="M14 6.5v10"/>
+                <path d="M10 7.5v10"/>
+            </svg>
+        );
+
+        const Plus = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 12h14"/><path d="M12 5v14"/>
+            </svg>
+        );
+
+        const Trash2 = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                <line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>
+            </svg>
+        );
+
+        const Edit2 = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+                <path d="m15 5 4 4"/>
+            </svg>
+        );
+
+        const Download = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/>
+                <line x1="12" x2="12" y1="15" y2="3"/>
+            </svg>
+        );
+
+        const Upload = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/>
+                <line x1="12" x2="12" y1="3" y2="15"/>
+            </svg>
+        );
+
+        const TrendingUp = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>
+            </svg>
+        );
+
+        const Award = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>
+            </svg>
+        );
+
+        const INITIAL_CANDIES = [
+            { id: 1, name: "100 Grand", type: "Chocolate", manufacturer: "Ferrero", glutenFree: false },
+            { id: 2, name: "3 Musketeers", type: "Chocolate", manufacturer: "Mars", glutenFree: true },
+            { id: 3, name: "Airheads", type: "Fruity", manufacturer: "Perfetti Van Melle", glutenFree: true },
+            { id: 4, name: "Almond Joy", type: "Chocolate", manufacturer: "Hershey", glutenFree: true },
+            { id: 5, name: "Fruit by the Foot", type: "Fruity", manufacturer: "General Mills", glutenFree: true },
+            { id: 6, name: "Baby Ruth", type: "Chocolate", manufacturer: "Ferrero", glutenFree: true },
+            { id: 7, name: "Butterfinger", type: "Chocolate", manufacturer: "Ferrero", glutenFree: true },
+            { id: 8, name: "Cookies", type: "Snack", manufacturer: "Various", glutenFree: false },
+            { id: 9, name: "Dots", type: "Fruity", manufacturer: "Tootsie Roll Industries", glutenFree: true },
+            { id: 10, name: "Frooties", type: "Fruity", manufacturer: "Tootsie Roll Industries", glutenFree: true },
+            { id: 11, name: "Fruit Snack", type: "Fruity", manufacturer: "Various", glutenFree: true },
+            { id: 12, name: "Fruit Chews", type: "Fruity", manufacturer: "Tootsie Roll Industries", glutenFree: true },
+            { id: 13, name: "Goldfish", type: "Snack", manufacturer: "Pepperidge Farm", glutenFree: false },
+            { id: 14, name: "Gum", type: "Other", manufacturer: "Various", glutenFree: false },
+            { id: 15, name: "Gummy Bears", type: "Gummy", manufacturer: "Haribo", glutenFree: true },
+            { id: 16, name: "Heath", type: "Chocolate", manufacturer: "Hershey", glutenFree: true },
+            { id: 17, name: "Hershey's Chocolate", type: "Chocolate", manufacturer: "Hershey", glutenFree: true },
+            { id: 18, name: "Hershey's Kiss", type: "Chocolate", manufacturer: "Hershey", glutenFree: true },
+            { id: 19, name: "Hi-Chew", type: "Fruity", manufacturer: "Morinaga", glutenFree: true },
+            { id: 20, name: "Jolly Rancher", type: "Hard Candy", manufacturer: "Hershey", glutenFree: true },
+            { id: 21, name: "Kit Kat", type: "Chocolate", manufacturer: "Hershey", glutenFree: false },
+            { id: 22, name: "Laffy Taffy", type: "Chewy", manufacturer: "Ferrero", glutenFree: true },
+            { id: 23, name: "Lemonhead", type: "Hard Candy", manufacturer: "Ferrero", glutenFree: true },
+            { id: 24, name: "Life Saver Gummies", type: "Gummy", manufacturer: "Mars", glutenFree: true },
+            { id: 25, name: "M&M", type: "Chocolate", manufacturer: "Mars", glutenFree: true },
+            { id: 26, name: "Milk Duds", type: "Chocolate", manufacturer: "Hershey", glutenFree: true },
+            { id: 27, name: "Milky Way", type: "Chocolate", manufacturer: "Mars", glutenFree: true },
+            { id: 28, name: "Mr. Goodbar", type: "Chocolate", manufacturer: "Hershey", glutenFree: true },
+            { id: 29, name: "Nerds", type: "Fruity", manufacturer: "Ferrero", glutenFree: true },
+            { id: 30, name: "Oreo", type: "Snack", manufacturer: "Mondelez", glutenFree: false },
+            { id: 31, name: "Payday", type: "Chocolate", manufacturer: "Hershey", glutenFree: true },
+            { id: 32, name: "Red Bird Hardy Candy", type: "Hard Candy", manufacturer: "Piedmont Candy", glutenFree: true },
+            { id: 33, name: "Reese's Peanut Butter Cups", type: "Chocolate", manufacturer: "Hershey", glutenFree: true },
+            { id: 34, name: "Reese's Pieces", type: "Chocolate", manufacturer: "Hershey", glutenFree: true },
+            { id: 35, name: "Rice Krispy Treats", type: "Snack", manufacturer: "Kellogg's", glutenFree: false },
+            { id: 36, name: "Rocky Road", type: "Chocolate", manufacturer: "Annabelle Candy Co.", glutenFree: true },
+            { id: 37, name: "Rolo", type: "Chocolate", manufacturer: "Hershey", glutenFree: true },
+            { id: 38, name: "Skittles", type: "Fruity", manufacturer: "Mars", glutenFree: true },
+            { id: 39, name: "Smartie's", type: "Fruity", manufacturer: "Nestle", glutenFree: true },
+            { id: 40, name: "Mike & Ike", type: "Fruity", manufacturer: "Just Born, Inc.", glutenFree: true },
+            { id: 41, name: "Snickers", type: "Chocolate", manufacturer: "Mars", glutenFree: true },
+            { id: 42, name: "Sour Patch Kids", type: "Fruity", manufacturer: "Mondelez", glutenFree: true },
+            { id: 43, name: "Sour Punch Straws", type: "Fruity", manufacturer: "American Licorice Co.", glutenFree: true },
+            { id: 44, name: "Starburst", type: "Fruity", manufacturer: "Mars", glutenFree: true },
+            { id: 45, name: "Suckers", type: "Hard Candy", manufacturer: "Various", glutenFree: true },
+            { id: 46, name: "Swedish Fish", type: "Fruity", manufacturer: "Mondelez", glutenFree: true },
+            { id: 47, name: "Sweet Tart", type: "Fruity", manufacturer: "Ferrero", glutenFree: true },
+            { id: 48, name: "Tootsie Roll", type: "Chocolate", manufacturer: "Tootsie Roll Industries", glutenFree: true },
+            { id: 49, name: "Trolli Gummies", type: "Gummy", manufacturer: "Ferrero", glutenFree: true },
+            { id: 50, name: "Twix", type: "Chocolate", manufacturer: "Mars", glutenFree: false },
+            { id: 51, name: "Twizzlers", type: "Chewy", manufacturer: "Hershey", glutenFree: false },
+            { id: 52, name: "Warheads", type: "Sour", manufacturer: "Impact Confections", glutenFree: true },
+            { id: 53, name: "Whoppers", type: "Chocolate", manufacturer: "Hershey", glutenFree: false },
+            { id: 54, name: "York", type: "Chocolate", manufacturer: "Hershey", glutenFree: true },
+            { id: 55, name: "Krackel", type: "Chocolate", manufacturer: "Hershey", glutenFree: true },
+            { id: 56, name: "Skittles Gummies", type: "Fruity", manufacturer: "Mars", glutenFree: true },
+            { id: 57, name: "Cow Tales", type: "Chewy", manufacturer: "Goetze's Candy Company", glutenFree: false },
+            { id: 58, name: "Chocolate Coin", type: "Chocolate", manufacturer: "Various", glutenFree: true },
+            { id: 59, name: "Nerds Gummy Clusters", type: "Chewy", manufacturer: "Ferrero", glutenFree: true },
+            { id: 60, name: "Caramel", type: "Chewy", manufacturer: "Various", glutenFree: true },
+            { id: 61, name: "Gobstopper", type: "Hard Candy", manufacturer: "Nestle", glutenFree: true },
+            { id: 62, name: "Jolly Rancher Gummies", type: "Chewy", manufacturer: "Hershey", glutenFree: true },
+            { id: 63, name: "Life Saver", type: "Hard Candy", manufacturer: "Mars", glutenFree: true },
+            { id: 64, name: "Bit-o-Honey", type: "Chewy", manufacturer: "Spangler Candy Company", glutenFree: true },
+            { id: 65, name: "Dulces Mara", type: "Hard Candy", manufacturer: "Unknown", glutenFree: true },
+            { id: 66, name: "Bueno Mini", type: "Chocolate", manufacturer: "Kinder", glutenFree: false },
+            { id: 67, name: "Toxic Waste Nuclear Fusion", type: "Hard Candy", manufacturer: "Unknown", glutenFree: true }
+        ];
+
+        const CandyTracker = () => {
+            const [activeTab, setActiveTab] = useState('dashboard');
+            const [candyList, setCandyList] = useState([]);
+            const [collections, setCollections] = useState([]);
+            const [editingCandy, setEditingCandy] = useState(null);
+            const [showCandyForm, setShowCandyForm] = useState(false);
+
+            useEffect(() => {
+                const loadData = () => {
+                    const candyData = localStorage.getItem('candy-list');
+                    const collectionData = localStorage.getItem('collections');
+                    
+                    if (candyData) {
+                        setCandyList(JSON.parse(candyData));
+                    } else {
+                        setCandyList(INITIAL_CANDIES);
+                        localStorage.setItem('candy-list', JSON.stringify(INITIAL_CANDIES));
+                    }
+                    
+                    if (collectionData) {
+                        setCollections(JSON.parse(collectionData));
+                    } else {
+                        setCollections([]);
+                    }
+                };
+                loadData();
+            }, []);
+
+            const saveData = (candies, cols) => {
+                localStorage.setItem('candy-list', JSON.stringify(candies || candyList));
+                localStorage.setItem('collections', JSON.stringify(cols || collections));
+            };
+
+            const addOrUpdateCandy = (candy) => {
+                let updatedList;
+                if (candy.id) {
+                    updatedList = candyList.map(c => c.id === candy.id ? candy : c);
+                } else {
+                    const newCandy = { ...candy, id: Date.now() };
+                    updatedList = [...candyList, newCandy];
+                }
+                setCandyList(updatedList);
+                saveData(updatedList, collections);
+                setShowCandyForm(false);
+                setEditingCandy(null);
+            };
+
+            const deleteCandy = (id) => {
+                if (confirm('Are you sure you want to delete this candy?')) {
+                    const updatedList = candyList.filter(c => c.id !== id);
+                    setCandyList(updatedList);
+                    saveData(updatedList, collections);
+                }
+            };
+
+            const addCollection = (entry) => {
+                const newCollection = { ...entry, id: Date.now() };
+                const updatedCollections = [...collections, newCollection];
+                setCollections(updatedCollections);
+                saveData(candyList, updatedCollections);
+            };
+
+            const deleteCollection = (id) => {
+                if (confirm('Are you sure you want to delete this entry?')) {
+                    const updatedCollections = collections.filter(c => c.id !== id);
+                    setCollections(updatedCollections);
+                    saveData(candyList, updatedCollections);
+                }
+            };
+
+            const exportData = () => {
+                const data = { candyList, collections, exportDate: new Date().toISOString() };
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `candy-tracker-${new Date().toISOString().split('T')[0]}.json`;
+                a.click();
+            };
+
+            const importData = (event) => {
+                const file = event.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        try {
+                            const data = JSON.parse(e.target.result);
+                            setCandyList(data.candyList || []);
+                            setCollections(data.collections || []);
+                            saveData(data.candyList, data.collections);
+                            alert('Data imported successfully! 🎉');
+                        } catch (err) {
+                            alert('Error importing data. Please check file format.');
+                        }
+                    };
+                    reader.readAsText(file);
+                }
+            };
+
+            const getYearlyStats = () => {
+                const yearlyData = {};
+                collections.forEach(c => {
+                    if (!yearlyData[c.year]) yearlyData[c.year] = 0;
+                    yearlyData[c.year] += c.quantity;
+                });
+                return Object.entries(yearlyData).map(([year, total]) => ({ year, total })).sort((a, b) => a.year - b.year);
+            };
+
+            const getPopularCandies = () => {
+                const candyTotals = {};
+                collections.forEach(c => {
+                    const candy = candyList.find(candy => candy.id === c.candyId);
+                    if (candy) {
+                        if (!candyTotals[candy.name]) candyTotals[candy.name] = 0;
+                        candyTotals[candy.name] += c.quantity;
+                    }
+                });
+                return Object.entries(candyTotals)
+                    .map(([name, count]) => ({ name, count }))
+                    .sort((a, b) => b.count - a.count)
+                    .slice(0, 10);
+            };
+
+            const getCandyTypeDistribution = () => {
+                const typeCount = {};
+                collections.forEach(c => {
+                    const candy = candyList.find(candy => candy.id === c.candyId);
+                    if (candy) {
+                        if (!typeCount[candy.type]) typeCount[candy.type] = 0;
+                        typeCount[candy.type] += c.quantity;
+                    }
+                });
+                return Object.entries(typeCount).map(([type, count]) => ({ type, count }));
+            };
+
+            const getGlutenFreePercentage = () => {
+                const total = collections.reduce((sum, c) => sum + c.quantity, 0);
+                const glutenFreeTotal = collections.reduce((sum, c) => {
+                    const candy = candyList.find(candy => candy.id === c.candyId);
+                    return sum + (candy && candy.glutenFree ? c.quantity : 0);
+                }, 0);
+                return total > 0 ? Math.round((glutenFreeTotal / total) * 100) : 0;
+            };
+
+            const getFunFacts = () => {
+                const candyTotals = {};
+                collections.forEach(c => {
+                    const candy = candyList.find(candy => candy.id === c.candyId);
+                    if (candy) {
+                        if (!candyTotals[candy.name]) candyTotals[candy.name] = 0;
+                        candyTotals[candy.name] += c.quantity;
+                    }
+                });
+
+                const sortedCandies = Object.entries(candyTotals).sort((a, b) => b[1] - a[1]);
+                const mostCollected = sortedCandies[0] || ['None', 0];
+                const rarest = sortedCandies[sortedCandies.length - 1] || ['None', 0];
+
+                const yearlyTotals = {};
+                collections.forEach(c => {
+                    if (!yearlyTotals[c.year]) yearlyTotals[c.year] = 0;
+                    yearlyTotals[c.year] += c.quantity;
+                });
+                const years = Object.keys(yearlyTotals).sort();
+                const growth = years.length > 1 
+                    ? Math.round(((yearlyTotals[years[years.length - 1]] - yearlyTotals[years[0]]) / yearlyTotals[years[0]]) * 100)
+                    : 0;
+
+                const childChocolate = {};
+                CHILDREN.forEach(child => {
+                    const childCollections = collections.filter(c => c.child === child);
+                    let chocolateCount = 0;
+                    let totalCount = 0;
+                    childCollections.forEach(c => {
+                        const candy = candyList.find(candy => candy.id === c.candyId);
+                        if (candy) {
+                            totalCount += c.quantity;
+                            if (candy.type === 'Chocolate') chocolateCount += c.quantity;
+                        }
+                    });
+                    if (totalCount > 0) {
+                        childChocolate[child] = Math.round((chocolateCount / totalCount) * 100);
+                    }
+                });
+                const chocolateLover = Object.entries(childChocolate).sort((a, b) => b[1] - a[1])[0];
+
+                const childGF = {};
+                CHILDREN.forEach(child => {
+                    const childCollections = collections.filter(c => c.child === child);
+                    let gfCount = 0;
+                    childCollections.forEach(c => {
+                        const candy = candyList.find(candy => candy.id === c.candyId);
+                        if (candy && candy.glutenFree) {
+                            gfCount += c.quantity;
+                        }
+                    });
+                    if (gfCount > 0) {
+                        childGF[child] = gfCount;
+                    }
+                });
+                const gfChampion = Object.entries(childGF).sort((a, b) => b[1] - a[1])[0];
+
+                return {
+                    mostCollected,
+                    rarest,
+                    growth,
+                    chocolateLover,
+                    gfChampion
+                };
+            };
+
+            const getChildStats = (childName) => {
+                const childCollections = collections.filter(c => c.child === childName);
+                const total = childCollections.reduce((sum, c) => sum + c.quantity, 0);
+                
+                const candyTotals = {};
+                childCollections.forEach(c => {
+                    const candy = candyList.find(candy => candy.id === c.candyId);
+                    if (candy) {
+                        if (!candyTotals[candy.name]) candyTotals[candy.name] = 0;
+                        candyTotals[candy.name] += c.quantity;
+                    }
+                });
+                
+                const topCandies = Object.entries(candyTotals)
+                    .map(([name, count]) => ({ name, count }))
+                    .sort((a, b) => b.count - a.count)
+                    .slice(0, 5);
+
+                const typeDistribution = {};
+                childCollections.forEach(c => {
+                    const candy = candyList.find(candy => candy.id === c.candyId);
+                    if (candy) {
+                        if (!typeDistribution[candy.type]) typeDistribution[candy.type] = 0;
+                        typeDistribution[candy.type] += c.quantity;
+                    }
+                });
+
+                return { 
+                    total, 
+                    topCandies,
+                    typeDistribution: Object.entries(typeDistribution).map(([type, count]) => ({ type, count }))
+                };
+            };
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-orange-50 to-purple-50 p-4">
+                    <div className="max-w-7xl mx-auto">
+                        <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
+                            <div className="flex items-center justify-between flex-wrap gap-4">
+                                <div className="flex items-center gap-3">
+                                    <Candy />
+                                    <div>
+                                        <h1 className="text-3xl font-bold text-gray-800">Halloween Candy Tracker</h1>
+                                        <p className="text-gray-600">Family Edition 🎃</p>
+                                    </div>
+                                </div>
+                                <div className="flex gap-2">
+                                    <button onClick={exportData} className="flex items-center gap-2 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600">
+                                        <Download /> Export
+                                    </button>
+                                    <label className="flex items-center gap-2 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 cursor-pointer">
+                                        <Upload /> Import
+                                        <input type="file" accept=".json" onChange={importData} className="hidden" />
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-lg shadow-lg mb-6 p-2 flex flex-wrap gap-2">
+                            <button onClick={() => setActiveTab('dashboard')} className={`px-4 py-2 rounded-lg font-medium transition ${activeTab === 'dashboard' ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>
+                                Dashboard
+                            </button>
+                            <button onClick={() => setActiveTab('candy-list')} className={`px-4 py-2 rounded-lg font-medium transition ${activeTab === 'candy-list' ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>
+                                Candy List ({candyList.length})
+                            </button>
+                            <button onClick={() => setActiveTab('entry')} className={`px-4 py-2 rounded-lg font-medium transition ${activeTab === 'entry' ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>
+                                Enter Data
+                            </button>
+                            {CHILDREN.map(child => (
+                                <button key={child} onClick={() => setActiveTab(child)} className={`px-4 py-2 rounded-lg font-medium transition ${activeTab === child ? 'text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`} style={activeTab === child ? { backgroundColor: CHILD_COLORS[child] } : {}}>
+                                    {child}
+                                </button>
+                            ))}
+                        </div>
+
+                        {activeTab === 'dashboard' && (
+                            <Dashboard 
+                                collections={collections}
+                                candyList={candyList}
+                                getYearlyStats={getYearlyStats}
+                                getPopularCandies={getPopularCandies}
+                                getCandyTypeDistribution={getCandyTypeDistribution}
+                                getGlutenFreePercentage={getGlutenFreePercentage}
+                                getFunFacts={getFunFacts}
+                            />
+                        )}
+
+                        {activeTab === 'candy-list' && (
+                            <CandyListTab 
+                                candyList={candyList}
+                                showCandyForm={showCandyForm}
+                                setShowCandyForm={setShowCandyForm}
+                                editingCandy={editingCandy}
+                                setEditingCandy={setEditingCandy}
+                                addOrUpdateCandy={addOrUpdateCandy}
+                                deleteCandy={deleteCandy}
+                            />
+                        )}
+
+                        {activeTab === 'entry' && (
+                            <EntryTab 
+                                candyList={candyList}
+                                collections={collections}
+                                addCollection={addCollection}
+                                deleteCollection={deleteCollection}
+                            />
+                        )}
+
+                        {CHILDREN.includes(activeTab) && (
+                            <ChildTab 
+                                childName={activeTab}
+                                stats={getChildStats(activeTab)}
+                                color={CHILD_COLORS[activeTab]}
+                            />
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const Dashboard = ({ collections, candyList, getYearlyStats, getPopularCandies, getCandyTypeDistribution, getGlutenFreePercentage, getFunFacts }) => {
+            const totalCandies = collections.reduce((sum, c) => sum + c.quantity, 0);
+            const yearsTracked = new Set(collections.map(c => c.year)).size;
+            const funFacts = getFunFacts();
+
+            return (
+                <div className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <StatCard icon={<Candy />} title="Total Candies" value={totalCandies} color="orange" />
+                        <StatCard icon={<TrendingUp />} title="Years Tracked" value={yearsTracked} color="purple" />
+                        <StatCard icon={<Award />} title="Unique Candies" value={candyList.length} color="pink" />
+                        <StatCard icon={<Candy />} title="Gluten Free %" value={`${getGlutenFreePercentage()}%`} color="green" />
+                    </div>
+
+                    {collections.length > 0 && (
+                        <div className="bg-gradient-to-r from-yellow-50 to-orange-50 rounded-lg shadow-lg p-6 border-2 border-orange-200">
+                            <h2 className="text-2xl font-bold mb-4 text-gray-800 flex items-center gap-2">
+                                ⭐ Fun Facts
+                            </h2>
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                <FunFactCard 
+                                    title="Most Collected" 
+                                    value={funFacts.mostCollected[0]}
+                                    subtitle={`${funFacts.mostCollected[1]} pieces`}
+                                    emoji="🏆"
+                                />
+                                <FunFactCard 
+                                    title="Rarest Candy" 
+                                    value={funFacts.rarest[0]}
+                                    subtitle={`Only ${funFacts.rarest[1]} pieces`}
+                                    emoji="💎"
+                                />
+                                {funFacts.growth !== 0 && (
+                                    <FunFactCard 
+                                        title="Growth Rate" 
+                                        value={`${funFacts.growth > 0 ? '+' : ''}${funFacts.growth}%`}
+                                        subtitle="Since first year"
+                                        emoji="📈"
+                                    />
+                                )}
+                                {funFacts.chocolateLover && (
+                                    <FunFactCard 
+                                        title="Chocolate Lover" 
+                                        value={funFacts.chocolateLover[0]}
+                                        subtitle={`${funFacts.chocolateLover[1]}% chocolate`}
+                                        emoji="🍫"
+                                    />
+                                )}
+                                {funFacts.gfChampion && (
+                                    <FunFactCard 
+                                        title="Gluten-Free Champion" 
+                                        value={funFacts.gfChampion[0]}
+                                        subtitle={`${funFacts.gfChampion[1]} GF candies`}
+                                        emoji="✨"
+                                    />
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    {collections.length > 0 ? (
+                        <>
+                            <div className="bg-white rounded-lg shadow-lg p-6">
+                                <h2 className="text-xl font-bold mb-4 text-gray-800">📈 Year Over Year Collection</h2>
+                                <ResponsiveContainer width="100%" height={300}>
+                                    <LineChart data={getYearlyStats()}>
+                                        <CartesianGrid strokeDasharray="3 3" />
+                                        <XAxis dataKey="year" />
+                                        <YAxis />
+                                        <Tooltip />
+                                        <Legend />
+                                        <Line type="monotone" dataKey="total" stroke="#F97316" strokeWidth={3} name="Total Candies" />
+                                    </LineChart>
+                                </ResponsiveContainer>
+                            </div>
+
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                                <div className="bg-white rounded-lg shadow-lg p-6">
+                                    <h2 className="text-xl font-bold mb-4 text-gray-800">🏆 Top 10 Most Popular Candies</h2>
+                                    <ResponsiveContainer width="100%" height={300}>
+                                        <BarChart data={getPopularCandies()} layout="vertical">
+                                            <CartesianGrid strokeDasharray="3 3" />
+                                            <XAxis type="number" />
+                                            <YAxis dataKey="name" type="category" width={120} style={{ fontSize: '12px' }} />
+                                            <Tooltip />
+                                            <Bar dataKey="count" fill="#F97316" />
+                                        </BarChart>
+                                    </ResponsiveContainer>
+                                </div>
+
+                                <div className="bg-white rounded-lg shadow-lg p-6">
+                                    <h2 className="text-xl font-bold mb-4 text-gray-800">🍬 Candy Type Distribution</h2>
+                                    <ResponsiveContainer width="100%" height={300}>
+                                        <PieChart>
+                                            <Pie data={getCandyTypeDistribution()} dataKey="count" nameKey="type" cx="50%" cy="50%" outerRadius={100} label>
+                                                {getCandyTypeDistribution().map((entry, index) => (
+                                                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                                ))}
+                                            </Pie>
+                                            <Tooltip />
+                                            <Legend />
+                                        </PieChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            </div>
+                        </>
+                    ) : (
+                        <div className="bg-blue-50 border-l-4 border-blue-400 p-6 rounded-lg">
+                            <h3 className="text-lg font-bold text-blue-800 mb-2">👋 Welcome to Your Halloween Candy Tracker!</h3>
+                            <p className="text-blue-700 mb-4">
+                                You have {candyList.length} candies in your master list. Ready to start tracking?
+                            </p>
+                            <p className="text-blue-600">
+                                Go to the <strong>"Enter Data"</strong> tab to start logging your candy collections!
+                            </p>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const StatCard = ({ icon, title, value, color }) => {
+            const colors = {
+                orange: 'bg-orange-100 text-orange-600',
+                purple: 'bg-purple-100 text-purple-600',
+                pink: 'bg-pink-100 text-pink-600',
+                green: 'bg-green-100 text-green-600'
+            };
+
+            return (
+                <div className="bg-white rounded-lg shadow-lg p-6">
+                    <div className="flex items-center gap-4">
+                        <div className={`p-3 rounded-lg ${colors[color]}`}>
+                            {icon}
+                        </div>
+                        <div>
+                            <p className="text-gray-600 text-sm">{title}</p>
+                            <p className="text-3xl font-bold text-gray-800">{value}</p>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const FunFactCard = ({ title, value, subtitle, emoji }) => {
+            return (
+                <div className="bg-white rounded-lg p-4 shadow border border-orange-200">
+                    <div className="text-3xl mb-2">{emoji}</div>
+                    <h3 className="text-sm font-semibold text-gray-600 mb-1">{title}</h3>
+                    <p className="text-xl font-bold text-gray-800 mb-1">{value}</p>
+                    <p className="text-xs text-gray-500">{subtitle}</p>
+                </div>
+            );
+        };
+
+        const CandyListTab = ({ candyList, showCandyForm, setShowCandyForm, editingCandy, setEditingCandy, addOrUpdateCandy, deleteCandy }) => {
+            const [formData, setFormData] = useState({ name: '', type: 'Chocolate', manufacturer: '', glutenFree: false });
+
+            useEffect(() => {
+                if (editingCandy) {
+                    setFormData(editingCandy);
+                } else {
+                    setFormData({ name: '', type: 'Chocolate', manufacturer: '', glutenFree: false });
+                }
+            }, [editingCandy]);
+
+            const handleSave = () => {
+                if (formData.name) {
+                    addOrUpdateCandy(formData);
+                    setFormData({ name: '', type: 'Chocolate', manufacturer: '', glutenFree: false });
+                }
+            };
+
+            const handleCancel = () => {
+                setShowCandyForm(false);
+                setEditingCandy(null);
+                setFormData({ name: '', type: 'Chocolate', manufacturer: '', glutenFree: false });
+            };
+
+            return (
+                <div className="bg-white rounded-lg shadow-lg p-6">
+                    <div className="flex justify-between items-center mb-4">
+                        <h2 className="text-2xl font-bold text-gray-800">🍭 Master Candy List</h2>
+                        <button onClick={() => { setShowCandyForm(true); setEditingCandy(null); }} className="flex items-center gap-2 px-4 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition">
+                            <Plus /> Add Candy
+                        </button>
+                    </div>
+
+                    {showCandyForm && (
+                        <div className="bg-gray-50 p-4 rounded-lg mb-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                                <input 
+                                    type="text" 
+                                    placeholder="Candy Name" 
+                                    value={formData.name} 
+                                    onChange={(e) => setFormData({ ...formData, name: e.target.value })} 
+                                    className="px-4 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500 outline-none" 
+                                />
+                                <select 
+                                    value={formData.type} 
+                                    onChange={(e) => setFormData({ ...formData, type: e.target.value })} 
+                                    className="px-4 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500 outline-none"
+                                >
+                                    <option>Chocolate</option>
+                                    <option>Fruity</option>
+                                    <option>Gummy</option>
+                                    <option>Chewy</option>
+                                    <option>Hard Candy</option>
+                                    <option>Sour</option>
+                                    <option>Snack</option>
+                                    <option>Other</option>
+                                </select>
+                                <input 
+                                    type="text" 
+                                    placeholder="Manufacturer" 
+                                    value={formData.manufacturer} 
+                                    onChange={(e) => setFormData({ ...formData, manufacturer: e.target.value })} 
+                                    className="px-4 py-2 border rounded-lg focus:ring-2 focus:ring-orange-500 outline-none" 
+                                />
+                                <label className="flex items-center gap-2 px-4 py-2 cursor-pointer">
+                                    <input 
+                                        type="checkbox" 
+                                        checked={formData.glutenFree} 
+                                        onChange={(e) => setFormData({ ...formData, glutenFree: e.target.checked })} 
+                                        className="w-5 h-5"
+                                    />
+                                    <span>Gluten Free</span>
+                                </label>
+                            </div>
+                            <div className="flex gap-2">
+                                <button onClick={handleSave} className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition">Save</button>
+                                <button onClick={handleCancel} className="px-4 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 transition">Cancel</button>
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="overflow-x-auto">
+                        <table className="w-full">
+                            <thead className="bg-gray-100">
+                                <tr>
+                                    <th className="px-4 py-3 text-left font-semibold">Name</th>
+                                    <th className="px-4 py-3 text-left font-semibold">Type</th>
+                                    <th className="px-4 py-3 text-left font-semibold">Manufacturer</th>
+                                    <th className="px-4 py-3 text-center font-semibold">Gluten Free</th>
+                                    <th className="px-4 py-3 text-center font-semibold">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {candyList.map(candy => (
+                                    <tr key={candy.id} className="border-b hover:bg-gray-50 transition">
+                                        <td className="px-4 py-3 font-medium">{candy.name}</td>
+                                        <td className="px-4 py-3"><span className="px-2 py-1 bg-purple-100 text-purple-700 rounded text-sm">{candy.type}</span></td>
+                                        <td className="px-4 py-3">{candy.manufacturer}</td>
+                                        <td className="px-4 py-3 text-center text-lg">{candy.glutenFree ? '✅' : '❌'}</td>
+                                        <td className="px-4 py-3">
+                                            <div className="flex gap-2 justify-center">
+                                                <button onClick={() => { setEditingCandy(candy); setShowCandyForm(true); }} className="p-1 text-blue-500 hover:bg-blue-50 rounded transition">
+                                                    <Edit2 />
+                                                </button>
+                                                <button onClick={() => deleteCandy(candy.id)} className="p-1 text-red-500 hover:bg-red-50 rounded transition">
+                                                    <Trash2 />
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            );
+        };
+
+        const EntryTab = ({ candyList, collections, addCollection, deleteCollection }) => {
+            const [entries, setEntries] = useState([{ candyId: '', quantity: '', child: '', year: new Date().getFullYear() }]);
+
+            const addEntry = () => {
+                setEntries([...entries, { candyId: '', quantity: '', child: '', year: new Date().getFullYear() }]);
+            };
+
+            const updateEntry = (index, field, value) => {
+                const updated = [...entries];
+                updated[index][field] = value;
+                setEntries(updated);
+            };
+
+            const removeEntry = (index) => {
+                setEntries(entries.filter((_, i) => i !== index));
+            };
+
+            const handleSubmit = () => {
+                let saved = 0;
+                entries.forEach(entry => {
+                    if (entry.candyId && entry.quantity) {
+                        addCollection({
+                            ...entry,
+                            candyId: parseInt(entry.candyId),
+                            quantity: parseInt(entry.quantity),
+                            child: entry.child || null,
+                            year: parseInt(entry.year)
+                        });
+                        saved++;
+                    }
+                });
+                if (saved > 0) {
+                    setEntries([{ candyId: '', quantity: '', child: '', year: new Date().getFullYear() }]);
+                    alert(`${saved} entries saved successfully! 🎉`);
+                }
+            };
+
+            const recentCollections = [...collections].sort((a, b) => b.id - a.id).slice(0, 10);
+
+            return (
+                <div className="space-y-6">
+                    <div className="bg-white rounded-lg shadow-lg p-6">
+                        <h2 className="text-2xl font-bold text-gray-800 mb-4">📝 Enter Candy Collection Data</h2>
+                        <div className="space-y-4">
+                            {entries.map((entry, index) => (
+                                <div key={index} className="bg-gradient-to-r from-orange-50 to-purple-50 p-4 rounded-lg border-2 border-orange-200">
+                                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
+                                        <div>
+                                            <label className="block text-sm font-semibold mb-1 text-gray-700">🍬 Candy</label>
+                                            <select 
+                                                value={entry.candyId} 
+                                                onChange={(e) => updateEntry(index, 'candyId', e.target.value)} 
+                                                className="w-full px-4 py-2 border-2 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none bg-white"
+                                            >
+                                                <option value="">Select Candy</option>
+                                                {candyList.map(candy => (
+                                                    <option key={candy.id} value={candy.id}>{candy.name}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-semibold mb-1 text-gray-700">🔢 Quantity</label>
+                                            <input 
+                                                type="number" 
+                                                min="0" 
+                                                value={entry.quantity} 
+                                                onChange={(e) => updateEntry(index, 'quantity', e.target.value)} 
+                                                className="w-full px-4 py-2 border-2 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none text-xl font-bold text-center" 
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-semibold mb-1 text-gray-700">👤 Child</label>
+                                            <select 
+                                                value={entry.child} 
+                                                onChange={(e) => updateEntry(index, 'child', e.target.value)} 
+                                                className="w-full px-4 py-2 border-2 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none bg-white"
+                                            >
+                                                <option value="">Family (No Child)</option>
+                                                {CHILDREN.map(child => (
+                                                    <option key={child} value={child}>{child}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-semibold mb-1 text-gray-700">📅 Year</label>
+                                            <input 
+                                                type="number" 
+                                                min="2021" 
+                                                max="2030" 
+                                                value={entry.year} 
+                                                onChange={(e) => updateEntry(index, 'year', e.target.value)} 
+                                                className="w-full px-4 py-2 border-2 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none text-center font-bold" 
+                                            />
+                                        </div>
+                                        <button onClick={() => removeEntry(index)} className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition font-semibold">Remove</button>
+                                    </div>
+                                </div>
+                            ))}
+                            <div className="flex gap-2 flex-wrap">
+                                <button onClick={addEntry} className="px-6 py-3 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition font-semibold text-lg">➕ Add Another Entry</button>
+                                <button onClick={handleSubmit} className="px-6 py-3 bg-green-500 text-white rounded-lg hover:bg-green-600 transition font-semibold text-lg">💾 Save All Entries</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {collections.length > 0 && (
+                        <div className="bg-white rounded-lg shadow-lg p-6">
+                            <h2 className="text-xl font-bold text-gray-800 mb-4">📋 Recent Entries</h2>
+                            <div className="overflow-x-auto">
+                                <table className="w-full">
+                                    <thead className="bg-gray-100">
+                                        <tr>
+                                            <th className="px-4 py-2 text-left">Year</th>
+                                            <th className="px-4 py-2 text-left">Candy</th>
+                                            <th className="px-4 py-2 text-left">Child</th>
+                                            <th className="px-4 py-2 text-center">Quantity</th>
+                                            <th className="px-4 py-2 text-center">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {recentCollections.map(collection => {
+                                            const candy = candyList.find(c => c.id === collection.candyId);
+                                            return (
+                                                <tr key={collection.id} className="border-b hover:bg-gray-50">
+                                                    <td className="px-4 py-2">{collection.year}</td>
+                                                    <td className="px-4 py-2">{candy?.name || 'Unknown'}</td>
+                                                    <td className="px-4 py-2">
+                                                        {collection.child ? (
+                                                            <span className="px-2 py-1 rounded text-white text-sm font-medium" style={{ backgroundColor: CHILD_COLORS[collection.child] }}>
+                                                                {collection.child}
+                                                            </span>
+                                                        ) : (
+                                                            <span className="text-gray-500">Family</span>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-4 py-2 text-center font-bold">{collection.quantity}</td>
+                                                    <td className="px-4 py-2 text-center">
+                                                        <button onClick={() => deleteCollection(collection.id)} className="p-1 text-red-500 hover:bg-red-50 rounded">
+                                                            <Trash2 />
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const ChildTab = ({ childName, stats, color }) => {
+            return (
+                <div className="space-y-6">
+                    <div className="bg-white rounded-lg shadow-lg p-6" style={{ borderTop: `4px solid ${color}` }}>
+                        <h2 className="text-3xl font-bold mb-6" style={{ color }}>{childName}'s Candy Dashboard 🎃</h2>
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                            <div className="bg-gradient-to-br from-orange-50 to-orange-100 rounded-lg p-6 border-2" style={{ borderColor: color }}>
+                                <h3 className="text-lg font-semibold mb-2 text-gray-700">Total Candy Collected</h3>
+                                <p className="text-5xl font-bold" style={{ color }}>{stats.total}</p>
+                                <p className="text-sm text-gray-600 mt-2">pieces of candy</p>
+                            </div>
+
+                            {stats.typeDistribution.length > 0 && (
+                                <div className="bg-white rounded-lg p-6 border-2" style={{ borderColor: color }}>
+                                    <h3 className="text-lg font-semibold mb-4 text-gray-700">Candy Type Breakdown</h3>
+                                    <div className="space-y-2">
+                                        {stats.typeDistribution.map((item, index) => (
+                                            <div key={index} className="flex justify-between items-center">
+                                                <span className="text-sm font-medium">{item.type}</span>
+                                                <span className="font-bold" style={{ color }}>{item.count}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {stats.topCandies.length > 0 && (
+                            <div className="bg-white rounded-lg border-2 p-6" style={{ borderColor: color }}>
+                                <h3 className="text-xl font-bold mb-4 text-gray-800">🏆 {childName}'s Top 5 Favorites</h3>
+                                <div className="space-y-3">
+                                    {stats.topCandies.map((candy, index) => (
+                                        <div key={index} className="bg-gradient-to-r from-gray-50 to-gray-100 p-4 rounded-lg flex justify-between items-center hover:shadow-md transition">
+                                            <div className="flex items-center gap-4">
+                                                <span className="text-3xl font-bold w-10 h-10 flex items-center justify-center rounded-full text-white" style={{ backgroundColor: color }}>
+                                                    {index + 1}
+                                                </span>
+                                                <span className="font-semibold text-lg">{candy.name}</span>
+                                            </div>
+                                            <span className="text-2xl font-bold" style={{ color }}>{candy.count}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {stats.total === 0 && (
+                            <div className="bg-yellow-50 border-l-4 border-yellow-400 p-6 rounded-lg">
+                                <p className="text-yellow-800 text-lg">
+                                    <strong>No candy data entered for {childName} yet!</strong> 
+                                    <br />
+                                    Start tracking by going to the "Enter Data" tab and selecting {childName}'s name. 🍬
+                                </p>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        ReactDOM.render(<CandyTracker />, document.getElementById('root'));
+    </script>
+</body>
+</html>
